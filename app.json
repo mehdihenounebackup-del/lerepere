@@ -6,7 +6,19 @@
     "scheme": "repere",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "android": { "package": "com.repere.nonaddiction" },
-    "plugins": ["expo-notifications"]
+    "android": {
+      "package": "com.repere.nonaddiction"
+    },
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.25"
+          }
+        }
+      ]
+    ]
   }
 }
