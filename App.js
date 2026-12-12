@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Animated, Easing, Alert, StyleSheet, SafeAreaView, KeyboardAvoidingView, Platform, StatusBar, Dimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Animated, Easing, Alert, StyleSheet, SafeAreaView, KeyboardAvoidingView, Platform, StatusBar, Dimensions, Linking, Modal } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
@@ -328,15 +329,141 @@ function ProcDetail({ p, back }) {
   );
 }
 
-function Profile({ user, data, logout }) {
+function Profile({ user, data, logout, contact, saveContact }) {
+  const [c, setC] = useState(contact || '');
   const rows = [['Nom', `${user.prenom} ${user.nom}`], ['Âge', `${user.age} ans`], ['Addiction', user.addiction], ['Email', user.email], ['Série actuelle', `${data.streak} jours`], ['Meilleure série', `${data.best} jours`]];
   return (
     <ScrollView contentContainerStyle={{ padding: 20 }}>
       <View style={s.avatar}><Text style={{ color: C.white, fontSize: 32, fontWeight: '700' }}>{user.prenom[0]?.toUpperCase()}</Text></View>
       {rows.map(([k, v]) => <View key={k} style={s.row}><Text style={{ color: C.mute }}>{k}</Text><Text style={{ color: C.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' }}>{v}</Text></View>)}
+      <View style={{ marginTop: 18 }}>
+        <Field label="Contact de confiance (téléphone)" value={c} onChangeText={setC} keyboardType="phone-pad" placeholder="+213…" />
+        <Btn kind="ghost" label="Enregistrer le contact" onPress={() => saveContact(c)} />
+      </View>
       <Text style={{ color: C.mute, marginVertical: 16 }}>Des rappels motivants sont envoyés chaque jour à 9h, 14h et 20h.</Text>
       <Btn kind="ghost" label="Se déconnecter" onPress={logout} />
     </ScrollView>
+  );
+}
+
+/* ---------- SOS ---------- */
+const NUMBERS = {
+  'Algérie': [['Protection civile / ambulance', '14'], ['Police secours', '17'], ['Gendarmerie', '1055'], ['SAMU', '115']],
+  'France': [['SAMU (urgence médicale)', '15'], ['Police', '17'], ['Pompiers', '18'], ['Numéro européen', '112'], ['Prévention du suicide', '3114']],
+  'Maroc': [['Police', '19'], ['Gendarmerie royale', '177'], ['Protection civile', '15']],
+  'Tunisie': [['SAMU', '190'], ['Police', '197'], ['Protection civile', '198']],
+  'Autre': [['Urgences (numéro européen)', '112']],
+};
+const call = (n) => Linking.openURL('tel:' + n).catch(() => Alert.alert('Appel impossible', 'Compose le ' + n + ' manuellement.'));
+
+function SOS({ visible, close, contact }) {
+  const [country, setCountry] = useState('Algérie');
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#FFF4F3' }}>
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+          <TouchableOpacity onPress={close}><Text style={{ color: C.lagon, fontWeight: '700', marginBottom: 14 }}>‹ Fermer</Text></TouchableOpacity>
+          <Text style={[s.h1, { color: C.bad }]}>Besoin d’aide urgente ?</Text>
+          <Text style={s.sub}>Si ta vie ou celle de quelqu’un d’autre est en danger, appelle maintenant. Tu n’es pas seul(e).</Text>
+          <View style={s.chips}>
+            {Object.keys(NUMBERS).map((k) => (
+              <TouchableOpacity key={k} onPress={() => setCountry(k)} style={[s.chip, country === k && { backgroundColor: C.bad, borderColor: C.bad }]}>
+                <Text style={[s.chipTxt, country === k && { color: C.white }]}>{k}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {NUMBERS[country].map(([l, n]) => (
+            <TouchableOpacity key={n + l} style={s.callRow} onPress={() => call(n)} activeOpacity={0.85}>
+              <Ionicons name="call" size={22} color={C.white} />
+              <Text style={s.callLbl}>{l}</Text>
+              <Text style={s.callNum}>{n}</Text>
+            </TouchableOpacity>
+          ))}
+          {!!contact && <Btn kind="ghost" label={'Appeler mon contact de confiance (' + contact + ')'} onPress={() => call(contact)} style={{ marginTop: 6, borderColor: C.bad }} />}
+          <Text style={{ color: C.mute, marginTop: 18, lineHeight: 20 }}>Cette application ne remplace pas un professionnel de santé. Appelle toujours les secours en cas de danger immédiat.</Text>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/* ---------- Carte ---------- */
+const openMap = (q) => Linking.openURL('geo:0,0?q=' + encodeURIComponent(q)).catch(() => Linking.openURL('https://www.google.com/maps/search/' + encodeURIComponent(q)));
+const PLACES = [
+  ['medkit-outline', 'Centres d’addictologie', 'Consultations et suivi spécialisé près de toi.', 'centre addictologie'],
+  ['business-outline', 'Hôpitaux et urgences', 'Les urgences les plus proches.', 'hôpital urgences'],
+  ['bed-outline', 'Centres de désintoxication', 'Sevrage accompagné par des professionnels.', 'centre de désintoxication'],
+  ['people-outline', 'Groupes d’entraide', 'Rencontre d’autres personnes qui arrêtent.', 'groupe de soutien addiction'],
+  ['medical-outline', 'Pharmacies de garde', 'Substituts et conseils pharmaceutiques.', 'pharmacie de garde'],
+];
+function MapTab() {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <Text style={s.h1}>Trouver de l’aide</Text>
+      <Text style={s.sub}>Ouvre Google Maps avec la recherche déjà faite autour de ta position.</Text>
+      {PLACES.map(([ic, t, d, q]) => (
+        <TouchableOpacity key={t} style={s.proc} onPress={() => openMap(q)} activeOpacity={0.85}>
+          <View style={s.icoBox}><Ionicons name={ic} size={24} color={C.lagon} /></View>
+          <View style={{ flex: 1 }}><Text style={s.procTitle}>{t}</Text><Text style={{ color: C.mute, marginTop: 2 }}>{d}</Text></View>
+          <Ionicons name="chevron-forward" size={20} color={C.mute} />
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  );
+}
+
+/* ---------- Assistant IA ---------- */
+// Colle ici l'URL de ton Worker Cloudflare (voir worker.js). Vide = réponses locales de secours.
+const AI_URL = '';
+const CRISIS = /suicid|me tuer|mourir|en finir|me faire du mal|plus envie de vivre/i;
+function localReply(t, u) {
+  const list = MSG[u.type] || MSG.Autre;
+  if (/rechute|craqu|recommenc/i.test(t)) return 'Une rechute n’efface pas tes efforts. Remets ton compteur à zéro si tu le souhaites et repars : chaque jour compte. Qu’est-ce qui a déclenché l’envie ?';
+  if (/envie|craving|fumer|joint|parier|pari|joue/i.test(t)) return 'Une envie monte puis redescend en quelques minutes. Essaie la respiration 4-7-8 dans l’onglet Aide, bois un verre d’eau, puis attends 10 minutes avant de décider. ' + list[0];
+  if (/triste|stress|anx|angoiss|seul|nerv|colère/i.test(t)) return 'Merci de me le dire. Ces émotions sont souvent un déclencheur. Prends 5 minutes pour la cohérence cardiaque (onglet Aide), puis parle à une personne de confiance. Je reste avec toi.';
+  if (/merci/i.test(t)) return 'Avec plaisir, ' + u.prenom + '. Tu fais du bon travail. ' + list[1];
+  return list[2] + ' Raconte-moi comment se passe ta journée ou ce qui rend les choses difficiles.';
+}
+function Assistant({ user, openSos, goHelp }) {
+  const [msgs, setMsgs] = useState([{ r: 'ai', t: 'Bonjour ' + user.prenom + ', je suis ton assistant Repère. Comment te sens-tu aujourd’hui ?' }]);
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ref = useRef(null);
+  const send = async () => {
+    const t = txt.trim();
+    if (!t || busy) return;
+    const next = [...msgs, { r: 'me', t }];
+    setMsgs(next); setTxt(''); setBusy(true);
+    if (CRISIS.test(t)) {
+      setMsgs([...next, { r: 'ai', sos: true, t: 'Je suis inquiet pour toi et ce que tu ressens compte beaucoup. Ne reste pas seul(e) : appelle les secours ou une personne proche maintenant.' }]);
+      return setBusy(false);
+    }
+    let out = '';
+    if (AI_URL) {
+      try {
+        const r = await fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ addiction: user.addiction, prenom: user.prenom, messages: next.slice(1).slice(-10).map((m) => ({ role: m.r === 'me' ? 'user' : 'assistant', content: m.t })) }) });
+        out = (await r.json()).reply;
+      } catch (e) {}
+    }
+    setMsgs([...next, { r: 'ai', t: out || localReply(t, user) }]);
+    setBusy(false);
+  };
+  return (
+    <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+      <ScrollView ref={ref} contentContainerStyle={{ padding: 16, paddingBottom: 8 }} onContentSizeChange={() => ref.current?.scrollToEnd({ animated: true })}>
+        {msgs.map((m, i) => (
+          <View key={i} style={[s.bub, m.r === 'me' ? s.bubMe : s.bubAi]}>
+            <Text style={{ color: m.r === 'me' ? C.white : C.text, fontSize: 15.5, lineHeight: 22 }}>{m.t}</Text>
+            {m.sos && <Btn label="Ouvrir SOS" onPress={openSos} style={{ marginTop: 10, backgroundColor: C.bad, paddingVertical: 12 }} />}
+          </View>
+        ))}
+        {busy && <Text style={{ color: C.mute, marginLeft: 6 }}>L’assistant écrit…</Text>}
+      </ScrollView>
+      <View style={s.chatBar}>
+        <TextInput style={[s.input, { flex: 1, marginRight: 8 }]} value={txt} onChangeText={setTxt} placeholder="Écris ton message…" placeholderTextColor={C.mute} multiline />
+        <TouchableOpacity style={s.send} onPress={send}><Ionicons name="send" size={20} color={C.white} /></TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -347,11 +474,14 @@ export default function App() {
   const [data, setDataState] = useState({ streak: 0, best: 0, last: null });
   const [tab, setTab] = useState('home');
   const [proc, setProc] = useState(null);
+  const [sos, setSos] = useState(false);
+  const [contact, setContact] = useState('');
 
   const enter = async (u) => {
     const d = await store.get('data:' + u.email, { streak: 0, best: 0, last: null });
     if (d.last && Date.now() - d.last > 2 * DAY) { d.streak = 0; d.last = null; }
     await store.set('session', u.email);
+    setContact(await store.get('contact:' + u.email, ''));
     setUser(u); setDataState(d); setTab('home'); setScreen('app');
     setupNotifications(u.type);
   };
@@ -371,22 +501,32 @@ export default function App() {
   if (screen === 'onboarding') return <Onboarding onDone={async () => { await store.set('seen', true); setScreen('auth'); }} />;
   if (screen === 'auth') return <Auth onAuth={enter} />;
 
-  const tabs = [['home', 'Accueil', '🏠'], ['help', 'Aide', '🌬️'], ['me', 'Profil', '👤']];
+  const tabs = [['home', 'Accueil', 'home'], ['help', 'Aide', 'leaf'], ['map', 'Carte', 'location'], ['ai', 'Assistant', 'chatbubbles'], ['me', 'Profil', 'person']];
+  const saveContact = (v) => { setContact(v); store.set('contact:' + user.email, v); Alert.alert('Enregistré', 'Ton contact de confiance est sauvegardé.'); };
   return (
     <SafeAreaView style={[s.fill, { backgroundColor: C.mist, paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}>
+      <View style={s.topbar}>
+        <Text style={s.topBrand}>Repère</Text>
+        <TouchableOpacity style={s.sosPill} onPress={() => setSos(true)} activeOpacity={0.85}>
+          <Ionicons name="warning" size={16} color={C.white} /><Text style={s.sosTxt}>SOS</Text>
+        </TouchableOpacity>
+      </View>
       <View style={s.fill}>
         {tab === 'home' && <Home user={user} data={data} setData={setData} goHelp={() => { setProc(null); setTab('help'); }} />}
         {tab === 'help' && (proc ? <ProcDetail p={proc} back={() => setProc(null)} /> : <Help open={setProc} />)}
-        {tab === 'me' && <Profile user={user} data={data} logout={async () => { await store.set('session', null); try { await Notifications?.cancelAllScheduledNotificationsAsync(); } catch (e) {} setScreen('auth'); }} />}
+        {tab === 'map' && <MapTab />}
+        <View style={[s.fill, tab !== 'ai' && { display: 'none' }]}><Assistant user={user} openSos={() => setSos(true)} /></View>
+        {tab === 'me' && <Profile user={user} data={data} contact={contact} saveContact={saveContact} logout={async () => { await store.set('session', null); try { await Notifications?.cancelAllScheduledNotificationsAsync(); } catch (e) {} setScreen('auth'); }} />}
       </View>
       <View style={s.tabbar}>
         {tabs.map(([k, l, i]) => (
           <TouchableOpacity key={k} style={s.tab} onPress={() => { setTab(k); setProc(null); }}>
-            <Text style={{ fontSize: 22, opacity: tab === k ? 1 : 0.45 }}>{i}</Text>
-            <Text style={{ fontSize: 12, color: tab === k ? C.lagon : C.mute, fontWeight: tab === k ? '700' : '500' }}>{l}</Text>
+            <Ionicons name={tab === k ? i : i + '-outline'} size={23} color={tab === k ? C.lagon : C.mute} />
+            <Text style={{ fontSize: 11.5, marginTop: 2, color: tab === k ? C.lagon : C.mute, fontWeight: tab === k ? '700' : '500' }}>{l}</Text>
           </TouchableOpacity>
         ))}
       </View>
+      <SOS visible={sos} close={() => setSos(false)} contact={contact} />
     </SafeAreaView>
   );
 }
@@ -417,14 +557,14 @@ const s = StyleSheet.create({
   orLine: { flex: 1, height: 1, backgroundColor: C.line },
   google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 14, paddingVertical: 14 },
   hello: { fontSize: 26, fontWeight: '800', color: C.ink },
-  hero: { backgroundColor: C.ink, borderRadius: 24, padding: 26, alignItems: 'center' },
+  hero: { backgroundColor: C.ink, borderRadius: 24, padding: 26, alignItems: 'center', shadowColor: '#10243B', shadowOpacity: 0.09, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   heroNum: { color: C.beacon, fontSize: 88, fontWeight: '800', lineHeight: 96 },
   heroLbl: { color: C.white, fontSize: 18, marginBottom: 18 },
   bar: { height: 8, borderRadius: 4, backgroundColor: '#25405C', alignSelf: 'stretch' },
   barFill: { height: 8, borderRadius: 4, backgroundColor: C.beacon },
   quote: { borderLeftWidth: 4, borderLeftColor: C.lagon, paddingLeft: 14, marginVertical: 24 },
   quoteTxt: { color: C.ink, fontSize: 18, lineHeight: 26, fontWeight: '500' },
-  proc: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 16, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: C.line },
+  proc: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: '#10243B', shadowOpacity: 0.09, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
   procTitle: { fontSize: 17, fontWeight: '700', color: C.ink },
   orb: { position: 'absolute', alignSelf: 'center', width: 220, height: 220, borderRadius: 110, backgroundColor: C.lagon, opacity: 0.85 },
   orbTxt: { alignSelf: 'center', color: C.white, fontSize: 22, fontWeight: '700' },
@@ -433,5 +573,18 @@ const s = StyleSheet.create({
   avatar: { width: 84, height: 84, borderRadius: 42, backgroundColor: C.lagon, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginVertical: 18 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line },
   tabbar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingBottom: 6 },
+  topbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, backgroundColor: C.white, borderBottomWidth: 1, borderBottomColor: C.line },
+  topBrand: { fontSize: 20, fontWeight: '800', color: C.ink },
+  sosPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bad, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  sosTxt: { color: C.white, fontWeight: '800', marginLeft: 6, letterSpacing: 0.5 },
+  callRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bad, borderRadius: 16, padding: 18, marginBottom: 12 },
+  callLbl: { flex: 1, color: C.white, fontWeight: '700', fontSize: 16, marginLeft: 12 },
+  callNum: { color: C.white, fontWeight: '800', fontSize: 22 },
+  icoBox: { width: 46, height: 46, borderRadius: 14, backgroundColor: C.mist, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  bub: { maxWidth: '84%', padding: 14, borderRadius: 18, marginBottom: 10 },
+  bubMe: { alignSelf: 'flex-end', backgroundColor: C.lagon, borderBottomRightRadius: 4 },
+  bubAi: { alignSelf: 'flex-start', backgroundColor: C.white, borderBottomLeftRadius: 4 },
+  chatBar: { flexDirection: 'row', alignItems: 'flex-end', padding: 12, backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line },
+  send: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.lagon, alignItems: 'center', justifyContent: 'center' },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 8 },
 });
