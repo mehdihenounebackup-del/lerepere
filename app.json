@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Repère",
+    "slug": "repere",
+    "version": "1.0.0",
+    "scheme": "repere",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "com.repere.nonaddiction" },
+    "plugins": ["expo-notifications"]
+  }
+}
