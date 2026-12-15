@@ -5,9 +5,13 @@
     "version": "1.0.0",
     "scheme": "repere",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "android": {
-      "package": "com.repere.nonaddiction"
+      "package": "com.repere.nonaddiction",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#10243B"
+      }
     },
     "plugins": [
       "expo-notifications",
@@ -19,6 +23,7 @@
           }
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }
