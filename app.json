@@ -2,35 +2,31 @@
   "expo": {
     "name": "Repère",
     "slug": "repere",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "repere",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#10243B",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#10243B"
+    },
     "android": {
       "package": "com.repere.nonaddiction",
+      "versionCode": 2,
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES", "POST_NOTIFICATIONS"],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#10243B"
       }
     },
     "plugins": [
-      "expo-notifications",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "kotlinVersion": "1.9.25"
-          }
-        }
-      ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Repère a besoin de tes photos pour ta photo de profil.",
-          "cameraPermission": "Repère a besoin de l’appareil photo pour ta photo de profil."
-        }
-      ]
-    ],
-    "icon": "./assets/icon.png"
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#1F7A8C" }],
+      ["expo-font", { "fonts": ["./assets/fonts/ionicons.ttf"] }],
+      ["expo-image-picker", { "photosPermission": "Repère a besoin de ta galerie pour choisir ta photo de profil.", "cameraPermission": "Repère a besoin de l'appareil photo pour ta photo de profil." }],
+      ["expo-build-properties", { "android": { "kotlinVersion": "1.9.25" } }]
+    ]
   }
 }
