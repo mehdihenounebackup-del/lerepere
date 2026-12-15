@@ -22,6 +22,13 @@
             "kotlinVersion": "1.9.25"
           }
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Repère a besoin de tes photos pour ta photo de profil.",
+          "cameraPermission": "Repère a besoin de l’appareil photo pour ta photo de profil."
+        }
       ]
     ],
     "icon": "./assets/icon.png"
